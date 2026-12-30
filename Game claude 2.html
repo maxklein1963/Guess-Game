@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<!-- Find the Secret Number: a number guessing game -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Find the Secret Number</title>
+<meta name="claude:search" content="A secret number guessing game in English with a minimal frosted glass look on a dark blue background. The player types numbers from 1 to 100 and the game says higher or lower, gives hot or cold hints, counts attempts, plays short sounds, shows confetti on a win and has a New game button. Keyboard and screen reader friendly.">
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-x: hidden;
+    background: linear-gradient(160deg, #0a2a5c 0%, #002147 55%, #001430 100%);
+    background-attachment: fixed;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #ffffff;
+  }
+
+  /* Soft decorative glow, kept subtle */
+  .blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.35;
+    pointer-events: none;
+    z-index: 0;
+    animation: flotar 16s ease-in-out infinite;
+  }
+  .b1 { width: 360px; height: 360px; background: #3b6fd8; top: -110px; left: -90px; }
+  .b2 { width: 300px; height: 300px; background: #ffd60a; opacity: 0.12; bottom: -90px; right: -70px; animation-duration: 20s; }
+
+  .tarjeta {
+    position: relative;
+    z-index: 1;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 28px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    padding: 40px 32px 32px;
+    width: min(92vw, 440px);
+    text-align: center;
+    animation: entrar 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .invitacion {
+    display: inline-block;
+    margin: 0 0 18px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 214, 10, 0.45);
+    color: #ffd60a;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+
+  h1 {
+    margin: 0 0 12px;
+    font-size: clamp(2.2rem, 7vw, 3.2rem);
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -1px;
+    color: #ffffff;
+  }
+  h1 { text-shadow: 0 0 14px rgba(255, 255, 255, 0.55); }
+  h1 span { color: #ffd60a; text-shadow: 0 0 12px rgba(255, 214, 10, 0.7); }
+
+  .sub {
+    margin: 0 0 28px;
+    color: #ffffff;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  .fila {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  /* Visually hidden, but still read by screen readers */
+  .solo-lector {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  input[type="number"] {
+    font-size: 20px;
+    font-weight: 600;
+    padding: 12px;
+    width: 160px;
+    background: rgba(255, 255, 255, 0.10);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 14px;
+    text-align: center;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  input[type="number"]::placeholder { color: rgba(255, 255, 255, 0.55); font-weight: 400; font-size: 16px; }
+  input[type="number"]:focus-visible {
+    outline: 3px solid #ffd60a;
+    outline-offset: 2px;
+    border-color: #ffd60a;
+  }
+  input[type="number"][aria-invalid="true"] { border-color: #ff5c5c; }
+  input[type="number"]:disabled { opacity: 0.5; }
+
+  button {
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    background: #ffd60a;
+    color: #0b2146;
+    transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+  }
+  button:hover:not(:disabled) {
+    background: #ffe14d;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(255, 214, 10, 0.3);
+  }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button:disabled {
+    background: rgba(255, 214, 10, 0.3);
+    color: rgba(11, 33, 70, 0.6);
+    cursor: not-allowed;
+  }
+  button:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 3px;
+  }
+
+  #mensaje {
+    min-height: 84px;
+    margin: 26px 0;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .ganado { color: #ffd60a; font-size: 22px; }
+  .error { color: #ff5c5c; }
+  .pista {
+    display: block;
+    margin-top: 6px;
+    font-size: 17px;
+    font-weight: 500;
+  }
+
+  .acciones { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #contador {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+  }
+  #contador:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); box-shadow: none; }
+
+  .sub, #mensaje, .pie, .invitacion { text-shadow: 0 0 10px rgba(255, 255, 255, 0.45); }
+  .ajustes { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .ajustes button {
+    background: transparent;
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    box-shadow: none;
+    font-size: 14px;
+    font-weight: 600;
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+  .ajustes button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); box-shadow: none; transform: none; }
+  .ajustes button[aria-pressed="true"] { border-color: #ffd60a; color: #ffd60a; }
+  body.texto-grande .tarjeta { zoom: 1.15; }
+  button { min-height: 44px; }
+  .icono-acceso { font-size: 22px; line-height: 1; align-self: center; }
+  .pie {
+    margin: 24px 0 0;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  /* Animation classes toggled by script */
+  .pop { animation: aparecer 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .sacudir { animation: sacudir 0.45s ease-in-out; }
+  .celebrar { animation: latir 0.6s ease-in-out 3; }
+  .trofeo { animation: trofeo 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+  .latido { animation: latido 0.35s ease-out; }
+
+  @keyframes flotar {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(30px, -25px) scale(1.06); }
+  }
+  @keyframes entrar {
+    from { opacity: 0; transform: translateY(20px) scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes aparecer {
+    from { opacity: 0; transform: scale(0.8); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes sacudir {
+    10%, 90% { transform: translateX(-2px); }
+    20%, 80% { transform: translateX(4px); }
+    30%, 50%, 70% { transform: translateX(-6px); }
+    40%, 60% { transform: translateX(6px); }
+  }
+  @keyframes latir {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+  }
+  @keyframes trofeo {
+    0% { opacity: 0; transform: scale(0.5) rotate(-6deg); }
+    60% { opacity: 1; transform: scale(1.1) rotate(3deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  @keyframes latido {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="blob b1" aria-hidden="true"></div>
+  <div class="blob b2" aria-hidden="true"></div>
+
+  <main class="tarjeta">
+    <p class="invitacion">Come play now!</p>
+    <h1>Find the <span>Secret</span> Number</h1>
+    <p class="sub">I'm thinking of a number between 1 and 100. Can you guess it in as few tries as possible?</p>
+
+    <div class="fila">
+      <label for="entrada" class="solo-lector">Your guess, a whole number from 1 to 100</label>
+      <input id="entrada" type="number" min="1" max="100" step="1" placeholder="1 to 100" autocomplete="off" aria-invalid="false">
+      <button id="adivinar" type="button">Guess</button>
+    </div>
+
+    <p id="mensaje" role="status" aria-live="polite" aria-atomic="true"></p>
+
+    <div class="acciones">
+      <button id="contador" type="button">Attempts: 0</button>
+      <button id="nuevo" type="button">New game</button>
+    </div>
+
+    <div class="ajustes" role="group" aria-label="Accessibility settings">
+      <span class="icono-acceso" aria-hidden="true">♿</span>
+      <button id="sonido" type="button">Sound: on</button>
+      <button id="tamano" type="button" aria-pressed="false">Larger text</button>
+    </div>
+
+    <p class="pie">Higher, lower, hot or cold: every guess tells you where to go next.</p>
+  </main>
+
+  <script>
+    const entrada = document.getElementById('entrada');
+    const botonAdivinar = document.getElementById('adivinar');
+    const mensaje = document.getElementById('mensaje');
+    const contador = document.getElementById('contador');
+    const botonNuevo = document.getElementById('nuevo');
+    const tarjeta = document.querySelector('.tarjeta');
+
+    let secreto = 0;
+    let intentos = 0;
+    let terminado = false;
+
+    let sonidoActivo = true;
+
+    // Short sounds generated with Web Audio (no files needed).
+    let contexto = null;
+    function obtenerContexto() {
+      if (!contexto) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        contexto = new Ctx();
+      }
+      if (contexto.state === 'suspended') contexto.resume();
+      return contexto;
+    }
+
+    function tono(frecuencia, inicio, duracion, tipo, volumen) {
+      if (!sonidoActivo) return;
+      const ctx = obtenerContexto();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gan = ctx.createGain();
+      osc.type = tipo;
+      osc.frequency.value = frecuencia;
+      gan.gain.setValueAtTime(0.0001, ctx.currentTime + inicio);
+      gan.gain.exponentialRampToValueAtTime(volumen, ctx.currentTime + inicio + 0.02);
+      gan.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + inicio + duracion);
+      osc.connect(gan);
+      gan.connect(ctx.destination);
+      osc.start(ctx.currentTime + inicio);
+      osc.stop(ctx.currentTime + inicio + duracion + 0.02);
+    }
+
+    function sonidoAcierto() {
+      // Three rising notes.
+      tono(523, 0.00, 0.15, 'sine', 0.3);
+      tono(659, 0.12, 0.15, 'sine', 0.3);
+      tono(784, 0.24, 0.30, 'sine', 0.3);
+    }
+
+    function sonidoFallo() {
+      // Two short low "buzz" tones.
+      tono(220, 0.00, 0.18, 'square', 0.12);
+      tono(165, 0.16, 0.22, 'square', 0.12);
+    }
+
+    // Confetti burst drawn on a temporary full-screen canvas.
+    function confeti() {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const canvas = document.createElement('canvas');
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10';
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      document.body.appendChild(canvas);
+      const ctx = canvas.getContext('2d');
+      const colores = ['#ffd60a', '#ffffff', '#3b6fd8', '#6a8cff', '#ff5c5c'];
+      const piezas = [];
+      for (let i = 0; i < 160; i++) {
+        piezas.push({
+          x: canvas.width / 2 + (Math.random() - 0.5) * 120,
+          y: canvas.height * 0.45,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -Math.random() * 16 - 4,
+          w: Math.random() * 8 + 6,
+          h: Math.random() * 6 + 4,
+          rot: Math.random() * Math.PI,
+          vr: (Math.random() - 0.5) * 0.3,
+          color: colores[Math.floor(Math.random() * colores.length)]
+        });
+      }
+      let cuadros = 0;
+      function paso() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const p of piezas) {
+          p.vy += 0.35;
+          p.vx *= 0.99;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vr;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = Math.max(0, 1 - cuadros / 200);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+        cuadros++;
+        if (cuadros < 220) {
+          requestAnimationFrame(paso);
+        } else {
+          canvas.remove();
+        }
+      }
+      paso();
+    }
+
+    // Hot/cold hint based on how far the guess is from the secret number.
+    function pistaCalor(distancia) {
+      if (distancia <= 5) return '🔥 Hot!';
+      if (distancia <= 12) return '♨️ Warm';
+      if (distancia <= 25) return '❄️ Cold';
+      return '🧊 Freezing';
+    }
+
+    // Restart a CSS animation class so it plays again.
+    function animar(elemento, clase) {
+      elemento.classList.remove(clase);
+      void elemento.offsetWidth;
+      elemento.classList.add(clase);
+    }
+
+    function actualizarContador() {
+      contador.textContent = 'Attempts: ' + intentos;
+      animar(contador, 'latido');
+    }
+
+    function mostrar(texto, clase, pista) {
+      mensaje.textContent = texto;
+      if (pista) {
+        const span = document.createElement('span');
+        span.className = 'pista';
+        span.textContent = pista;
+        mensaje.appendChild(span);
+      }
+      mensaje.className = '';
+      void mensaje.offsetWidth;
+      // The shake and the pop-in use the same CSS property, so shaking messages skip the pop-in.
+      const esSacudida = clase && clase.indexOf('sacudir') !== -1;
+      mensaje.className = (esSacudida ? '' : 'pop ') + (clase || '');
+    }
+
+    function nuevoJuego() {
+      secreto = Math.floor(Math.random() * 100) + 1;
+      intentos = 0;
+      terminado = false;
+      entrada.value = '';
+      entrada.disabled = false;
+      entrada.setAttribute('aria-invalid', 'false');
+      botonAdivinar.disabled = false;
+      tarjeta.classList.remove('celebrar');
+      mostrar('Pick a number from 1 to 100.');
+      actualizarContador();
+      entrada.focus();
+    }
+
+    function adivinar() {
+      if (terminado) return;
+
+      const texto = entrada.value.trim();
+      const n = Number(texto);
+
+      if (texto === '' || !Number.isInteger(n) || n < 1 || n > 100) {
+        entrada.setAttribute('aria-invalid', 'true');
+        mostrar('Please enter a whole number from 1 to 100.', 'error sacudir');
+        entrada.focus();
+        return;
+      }
+
+      entrada.setAttribute('aria-invalid', 'false');
+      intentos++;
+      actualizarContador();
+
+      if (n === secreto) {
+        terminado = true;
+        const palabra = intentos === 1 ? 'attempt' : 'attempts';
+        mostrar('🏆 You won! The number was ' + secreto + '.', 'ganado trofeo',
+          'You got it in ' + intentos + ' ' + palabra + '!');
+        entrada.disabled = true;
+        botonAdivinar.disabled = true;
+        // The input is now disabled, so move keyboard focus to New game.
+        botonNuevo.focus();
+        animar(tarjeta, 'celebrar');
+        sonidoAcierto();
+        confeti();
+      } else {
+        const direccion = n < secreto ? 'Higher ⬆' : 'Lower ⬇';
+        mostrar(direccion, 'error', pistaCalor(Math.abs(n - secreto)));
+        sonidoFallo();
+      }
+
+      entrada.value = '';
+      if (!terminado) entrada.focus();
+    }
+
+    botonAdivinar.addEventListener('click', adivinar);
+
+    entrada.addEventListener('keydown', function (evento) {
+      if (evento.key === 'Enter') adivinar();
+    });
+
+    contador.addEventListener('click', function () {
+      // After a win, keep the win message on screen so the secret number stays visible.
+      if (terminado) return;
+      const palabra = intentos === 1 ? 'attempt' : 'attempts';
+      mostrar('You have made ' + intentos + ' ' + palabra + ' so far.');
+    });
+
+    botonNuevo.addEventListener('click', nuevoJuego);
+
+    const botonSonido = document.getElementById('sonido');
+    const botonTamano = document.getElementById('tamano');
+
+    botonSonido.addEventListener('click', function () {
+      sonidoActivo = !sonidoActivo;
+      botonSonido.textContent = sonidoActivo ? 'Sound: on' : 'Sound: off';
+    });
+
+    botonTamano.addEventListener('click', function () {
+      const grande = document.body.classList.toggle('texto-grande');
+      botonTamano.setAttribute('aria-pressed', String(grande));
+    });
+
+    nuevoJuego();
+  </script>
+</body>
+</html>
